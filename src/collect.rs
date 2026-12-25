@@ -144,6 +144,7 @@ pub fn run(path: &str) -> Res<()> {
             }
         };
         h["note"] = cfg["hosts"][&name]["note"].clone();
+        h["address"] = json!(cfg["hosts"][&name]["address"].as_str().map(machine));
         hosts.push(h);
     }
     let cut_off = hosts.len() > 2 && hosts.iter().filter(|h| up(h)).count() <= 1;
@@ -342,7 +343,17 @@ pub fn run(path: &str) -> Res<()> {
     settle(&cfg, &dir, &mut r, &before);
     alert::record(&dir, &r.events)?;
     store(&dir.join("memory.json"), &r.next)?;
-    let state = json!({"now": now, "hosts": hosts, "checks": checks, "dns": dns, "watched": watched, "graphs": graphs, "problems": r.problems});
+    // Which machine a service or a check is on, if its address is one of theirs.
+    let on: Map<String, Value> = pairs(&cfg["metrics"])
+        .into_iter()
+        .chain(pairs(&cfg["checks"]))
+        .filter_map(|(name, c)| {
+            let at = machine(c["url"].as_str()?);
+            let host = hosts.iter().find(|h| h["address"] == json!(at))?;
+            Some((name, host["name"].clone()))
+        })
+        .collect();
+    let state = json!({"now": now, "after": cfg["alerts"]["after"], "on": on, "hosts": hosts, "checks": checks, "dns": dns, "watched": watched, "graphs": graphs, "problems": r.problems});
     store(&dir.join("state.json"), &state)?;
     if now / 60 % CHECK_EVERY == 0 && !unheard(&cfg, &r.problems, now) {
         alert::ping(&cfg);

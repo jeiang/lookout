@@ -8,7 +8,8 @@ one question or one minute's work, and it ends.
 - **Graphs** of every machine and every service: CPU, memory, disks, network, temperatures, GPU, and any service with a Prometheus endpoint
 - **Logs** of all machines in one search, by words or pattern, machine, unit and severity
 - **Checks** of web pages, ports, names in DNS, certificates and domains
-- **Alerts** in Discord: one message when a problem has lasted five minutes, one when it is over
+- **Alerts** in Discord: one message when a problem has lasted five minutes, one when it is over. *Notify me* on the page
+  says the same on your computer while the page is open, and as an installed app it counts the problems on its icon
 - **Answers for agents**: short text over plain HTTP; `/api` explains itself
 
 ![One machine](docs/machine.png)

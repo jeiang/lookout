@@ -388,12 +388,10 @@ async function fill(again) {
 const sign = ok => h("span", { class: ok ? "ok" : "bad" }, ok ? "✓" : "✗");
 const isHost = name => state.hosts.some(x => x.name === name);
 const home = name => (isHost(name) ? link("machine/" + encodeURIComponent(name)) : state.graphs.some(g => g.service === name) ? link("services/" + encodeURIComponent(name)) : link("services"));
-const problems = () => {
-  const good = l => l.filter(c => c.ok).length + " of " + l.length;
-  return state.problems.length
-    ? state.problems.toSorted((a, b) => a.since - b.since).map(p => h("li", {}, h("span", { class: "bad" }, "▲ "), h("a", { href: home(p.host) }, p.host), " " + p.what, h("span", { class: "dim" }, " for " + ago(state.now - p.since))))
-    : h("li", {}, h("span", { class: "ok" }, "✓ All well"), h("span", { class: "dim" }, "  " + state.hosts.length + " machines answer, " + good(state.checks) + " checks are good, " + good(state.watched) + " rules hold"));
-};
+const good = l => l.filter(c => c.ok).length + " of " + l.length;
+const problems = (list, ...well) => (list.length
+  ? list.toSorted((a, b) => a.since - b.since).map(p => h("li", {}, h("span", { class: "bad" }, "▲ "), h("a", { href: home(p.host) }, p.host), " " + p.what, h("span", { class: "dim" }, " for " + ago(state.now - p.since))))
+  : h("li", {}, h("span", { class: "ok" }, "✓ All well"), h("span", { class: "dim" }, "  " + well.join(", "))));
 const group = (title, key, unit, more) => chart({ title, unit, lines: state.hosts.map(x => ({ name: x.name + "." + key, label: x.name, colour: hue(x.name) })), ...more });
 const graphsOf = s => state.graphs.filter(g => g.service === s).sort((a, b) => (a.room ?? 99) - (b.room ?? 99)).map(own);
 const own = g => chart({ title: g.title, unit: g.unit ?? "", stack: g.stack, about: [g.service], lines: g.series.map(s => ({ name: g.service + "." + g.id + "." + s, label: s })) });
@@ -412,7 +410,7 @@ function card(name) {
       h("dt", {}, "Disk"), part("dd", {}, () => h("meter", { min: 0, max: 100, high: 85, optimum: 0, value: x().disk ?? 0, "aria-label": "fullest disk" })), part("dd", {}, () => show(x().disk, "%"))));
 }
 
-const checks = () => state.checks.toSorted((a, b) => a.ok - b.ok).map(c => h("li", {}, sign(c.ok), h("a", { href: link("explore", { names: "check." + c.name, title: c.name }), title: c.url }, c.name), h("b", { class: c.ok ? "" : "bad" }, !c.ok ? c.note : c.domain_days ? digits(c.domain_days) + " days" : c.ms != null && show(c.ms, "ms"))));
+const checks = list => list.toSorted((a, b) => a.ok - b.ok).map(c => h("li", {}, sign(c.ok), h("a", { href: link("explore", { names: "check." + c.name, title: c.name }), title: c.url }, c.name), h("b", { class: c.ok ? "" : "bad" }, !c.ok ? c.note : c.domain_days ? digits(c.domain_days) + " days" : c.ms != null && show(c.ms, "ms"))));
 
 // The pages.
 
@@ -422,12 +420,12 @@ const text = (path, params = {}) => h("a", { href: "/api/" + path + "?" + new UR
 const room = () => {
   main.className = "room";
   return [
-    part("ul", { class: "problems card" }, problems),
+    part("ul", { class: "problems card" }, () => problems(state.problems, state.hosts.length + " machines answer", good(state.checks) + " checks are good", good(state.watched) + " rules hold")),
     h("div", { class: "hosts" }, state.hosts.map(x => card(x.name))),
     h("div", { class: "charts" }, group("CPU", "cpu", "%"), group("Memory in use", "mem", "%"), group("Sent to the network", "tx", "B/s"),
       state.graphs.filter(g => g.room != null).sort((a, b) => a.room - b.room).map(own),
       group("Written to disk", "write", "B/s"), group("Time spent waiting for the disk", "waits.disk", "%"), group("Errors in the logs", "log.errors", "/min")),
-    h("div", { class: "pair" }, h("section", { class: "card" }, h("h2", {}, "Reached from outside"), part("ul", { class: "checks" }, checks)),
+    h("div", { class: "pair" }, h("section", { class: "card" }, h("h2", {}, "Reached from outside"), part("ul", { class: "checks" }, () => checks(state.checks))),
       h("section", { class: "card" }, h("h2", {}, h("a", { href: link("history") }, "What happened last")), part("ul", { class: "events" }, () => eventList(events.slice(0, 8))))),
   ];
 };
@@ -451,16 +449,21 @@ const machine = async ([name]) => {
   const one = (heading, unit, l, more) => l.length > 0 && chart({ title: heading, unit, lines: l, about: [name], ...more });
   const top = key => (x().units ?? []).filter(u => u[key]).sort((a, b) => b[key] - a[key]).slice(0, 9).map(u => ({ name: name + "/" + u.name + "." + key, label: plain(u.name) }));
   const wires = each("rx").map((l, i) => ({ ...l, colour: COLOURS[i] })), out = each("tx", { down: true }).map((l, i) => ({ ...l, label: l.label + " sent", colour: COLOURS[wires.findIndex(w => w.label === l.label)] }));
+  /** What runs here: problems, checks and services carry their own names. */
+  const here = n => n === name || state.on?.[n] === name;
+  const mine = () => state.checks.filter(c => here(c.name));
+  const broken = u => !/^(in|de)?activ|^re|^main/.test(u.state);
   let order = "mem";
   const units = part("div", {}, () => {
     const head = (label, key, cls) => [label, cls, () => { order = key; live.forEach(f => f()); }, order === key ? (key === "name" ? "ascending" : "descending") : null];
-    const list = (x().units ?? []).toSorted((a, b) => (order === "name" ? a.name.localeCompare(b.name) : (b[order] ?? -1) - (a[order] ?? -1)));
+    const list = (x().units ?? []).toSorted((a, b) => broken(b) - broken(a) || (order === "name" ? a.name.localeCompare(b.name) : (b[order] ?? -1) - (a[order] ?? -1)));
     return table("Units", [head("unit", "name"), head("memory", "mem", "n"), head("CPU", "cpu", "n"), ["state"], head("started", "since", "n"), ["logs"]],
-      list.map(u => ({ cells: [h("a", { href: link("explore", { names: name + "/" + u.name + ".*", title: plain(u.name) + " on " + name }) }, plain(u.name)), show(u.mem, "B"), show(u.cpu, "%"), /^(in|de)?activ|^re|^main/.test(u.state) ? u.state : h("span", { class: "bad" }, "▲ " + u.state), u.since ? ago(state.now - u.since) + " ago" : "", h("a", { href: link("logs", { host: name, unit: plain(u.name) }), "aria-label": "logs of " + plain(u.name) }, "logs")] })), { class: "short" });
+      list.map(u => ({ cells: [h("a", { href: link("explore", { names: name + "/" + u.name + ".*", title: plain(u.name) + " on " + name }) }, plain(u.name)), show(u.mem, "B"), show(u.cpu, "%"), broken(u) ? h("span", { class: "bad" }, "▲ " + u.state) : u.state, u.since ? ago(state.now - u.since) + " ago" : "", h("a", { href: link("logs", { host: name, unit: plain(u.name) }), "aria-label": "logs of " + plain(u.name) }, "logs")] })), { class: "short" });
   });
   return [
-    part("div", { class: "head" }, () => [h("h1", {}, name), h("span", {}, x().note), x().up ? h("span", { class: "dim" }, [x().cores + " cores", show(x().total, "B") + " memory", "Linux " + x().release, "system " + x().system?.slice(0, 8), "up " + ago(x().uptime)].join(" · ")) : h("span", { class: "bad" }, "▲ does not answer: " + x().error),
+    part("div", { class: "head" }, () => [h("h1", {}, name), h("span", {}, x().note), x().up ? h("span", { class: "dim" }, [x().address, x().cores + " cores", show(x().total, "B") + " memory", "Linux " + x().release, "system " + x().system?.slice(0, 8), "up " + ago(x().uptime)].join(" · ")) : h("span", { class: "bad" }, "▲ does not answer: " + x().error),
       x().reboot && h("span", { class: "warn" }, "● needs a reboot for its new kernel"), h("a", { href: link("logs", { host: name }) }, "logs"), h("a", { href: link("history", { host: name }) }, "history")]),
+    part("ul", { class: "problems card" }, () => problems(state.problems.filter(p => here(p.host)), ...(mine().length ? [good(mine()) + " checks of this machine are good"] : []))),
     h("div", { class: "charts" },
       one("CPU by kind of work", "%", lines(["cpu.user", "user"], ["cpu.system", "system"], ["cpu.irq", "irq"], ["cpu.iowait", "waiting for the disk"], ["cpu.steal", "stolen"]), { stack: true }),
       one("Memory", "B", lines(["ram.apps", "apps"], ["ram.kernel", "kernel"], ["ram.cache", "cache"], ["ram.free", "free"]), { stack: true, top: x().total }),
@@ -484,7 +487,10 @@ const machine = async ([name]) => {
     h("div", { class: "pair" },
       part("div", {}, () => table("File systems", [["mount"], ["used"], ["", "n"], ["free", "n"], ["size", "n"]], (x().disks ?? []).map(d => ({ cells: [d.mount, h("meter", { min: 0, max: 100, high: 85, optimum: 0, value: d.used, "aria-label": "used" }), show(d.used, "%"), show(d.free, "B"), show(d.size, "B")] })))),
       part("div", {}, () => x().timers?.length > 0 && table("Timers", [["timer"], ["last ran", "n"]], (x().timers ?? []).map(t => ({ cells: [t.name.replace(/\.timer$/, ""), t.last ? ago(state.now - t.last) + " ago" : "never"] }))))),
-    h("section", { class: "card" }, h("h2", {}, "What happened"), part("ul", { class: "events" }, () => eventList(events.filter(e => e.host === name).slice(0, 12)))),
+    h("div", { class: "pair" },
+      x().drives?.length > 0 && part("div", {}, () => table("Drives", [["drive"], ["health"], ["worn", "n"], ["temperature", "n"]], (x().drives ?? []).map(d => ({ cells: [d.device, d.healthy ? h("span", { class: "ok" }, "✓ healthy") : h("span", { class: "bad" }, "▲ failing"), d.worn == null ? "" : show(d.worn, "%"), d.celsius == null ? "" : show(d.celsius, "°C")] })))),
+      mine().length > 0 && h("section", { class: "card" }, h("h2", {}, "Checks of this machine"), part("ul", { class: "checks" }, () => checks(mine()))),
+      h("section", { class: "card" }, h("h2", {}, "What happened"), part("ul", { class: "events" }, () => eventList(events.filter(e => here(e.host)).slice(0, 12))))),
   ];
 };
 
@@ -662,7 +668,42 @@ function status() {
   by("state").replaceChildren(late > 4 * MIN ? h("span", { class: "bad" }, "▲ nothing collected since " + clock(state.now)) : n ? h("span", { class: "bad" }, "▲ " + n + (n > 1 ? " problems" : " problem")) : h("span", { class: "ok" }, "✓ all well"), h("span", { class: "dim" }, " at " + clock(state.now)));
   document.title = (n ? "(" + n + ") " : "") + (PAGES.find(p => p[0] === route().path[0])?.[1] ?? route().path[1] ?? "") + " · lookout";
   document.querySelector("link[rel=icon]").href = "/icon.svg" + (n ? "?bad=1" : "");
+  // Installed as an app, the page has its icon in the Dock.
+  navigator.setAppBadge?.(n).catch(() => {});
+  tell();
 }
+
+// What Discord hears, the computer hears too, as long as the page is open somewhere.
+
+const bell = by("bell");
+const rings = () => globalThis.isSecureContext && globalThis.Notification?.permission === "granted" && localStorage.getItem("bell") === "on";
+/** The problems that were old enough to tell at the last look. Before the first one nothing is news. */
+let told = null;
+const tell = () => {
+  const before = told;
+  told = new Map(state.problems.filter(p => state.now + 5 >= p.since + (state.after ?? 5 * MIN)).map(p => [p.key, p]));
+  if (!before || !rings()) return;
+  const say = (from, to, one, many) => {
+    const list = [...from.values()].filter(p => !to.has(p.key));
+    // With the same tag, a second window says nothing twice.
+    if (list.length) new Notification(list.length > 1 ? list.length + " " + many : "1 " + one, { body: list.map(p => p.host + " " + p.what).join("\n"), tag: one + list.map(p => p.key) });
+  };
+  say(told, before, "problem", "problems");
+  say(before, told, "problem is over", "problems are over");
+};
+const showBell = () => {
+  // Phones have the constructor and refuse it.
+  bell.hidden = !(globalThis.isSecureContext && globalThis.Notification && matchMedia("(hover: hover)").matches);
+  bell.setAttribute("aria-pressed", String(rings()));
+  bell.title = globalThis.Notification?.permission === "denied" ? "This browser blocks notifications from here" : "Says what Discord hears while this page is open, also behind other windows";
+};
+bell.onclick = async () => {
+  const on = !rings() && (await Notification.requestPermission()) === "granted";
+  localStorage.setItem("bell", on ? "on" : "off");
+  showBell();
+  schedule();
+};
+showBell();
 
 const load = async () => {
   const [a, b] = edges();
@@ -695,12 +736,20 @@ async function render() {
 
 async function refresh() {
   try {
+    if (document.hidden) {
+      state = await api("now");
+      status();
+      return schedule();
+    }
     await load();
     live.forEach(f => f());
     status();
     if (time.range) await Promise.all([fill(true), ...(RANGES[time.range] <= DAY ? later.map(f => f()) : [])]);
   } catch (e) {
-    if (e.name !== "AbortError") by("state").replaceChildren(h("span", { class: "bad" }, "▲ lookout does not answer"));
+    if (e.name !== "AbortError") {
+      by("state").replaceChildren(h("span", { class: "bad" }, "▲ lookout does not answer"));
+      document.title = "(?) lookout";
+    }
   }
   schedule();
 }
@@ -708,10 +757,10 @@ async function refresh() {
 function schedule() {
   clearTimeout(timer);
   // Collections begin at the fifth second of a minute.
-  if (!document.hidden) timer = setTimeout(refresh, MIN * 1000 - ((Date.now() - 12_000) % (MIN * 1000)));
+  if (!document.hidden || rings()) timer = setTimeout(refresh, MIN * 1000 - ((Date.now() - 12_000) % (MIN * 1000)));
 }
 
-document.addEventListener("visibilitychange", () => { if (!document.hidden && state && now() - state.now > MIN) refresh(); else schedule(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && state) refresh(); else schedule(); });
 addEventListener("hashchange", () => { scrollTo(0, 0); main.focus({ preventScroll: true }); render(); });
 by("skip").onclick = () => main.focus();
 by("full").onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());

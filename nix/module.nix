@@ -321,6 +321,7 @@ in {
           for d in $(smartctl --scan | cut -d' ' -f1); do
             smartctl --json --all "$d" | jq -r --arg d "''${d#/dev/}" '
               "smart_ok{device=\"\($d)\"} \(if .smart_status.passed then 1 else 0 end)",
+              (.temperature.current // empty | "smart_celsius{device=\"\($d)\"} \(.)"),
               (.nvme_smart_health_information_log // empty |
                 "smart_critical_warning{device=\"\($d)\"} \(.critical_warning)",
                 "smart_media_errors{device=\"\($d)\"} \(.media_errors)",

@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="dark">
 <title>lookout</title>
 <link rel="icon" href="/icon.svg">
+<link rel="manifest" href="/app.webmanifest" crossorigin="use-credentials">
 <link rel="alternate" type="text/plain" href="/api" title="The same for agents and scripts">
 <link rel="stylesheet" href="/page.css">
 <script type="module" src="/page.js"></script>
@@ -17,6 +18,7 @@
 <nav aria-label="Pages" id="nav"></nav>
 <div id="when" role="group" aria-label="Time shown"></div>
 <p id="state" role="status"></p>
+<button type="button" id="bell" aria-pressed="false" hidden>Notify me</button>
 <button type="button" id="full">Full screen</button>
 </header>
 <main id="main" tabindex="-1"><noscript>This page needs JavaScript. <a href="/api/now">/api/now</a> says the same as text.</noscript></main>

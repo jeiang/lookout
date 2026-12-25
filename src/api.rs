@@ -70,6 +70,13 @@ pub fn run(path: &str) -> Res<()> {
                     .as_bytes(),
             );
         }
+        "/app.webmanifest" => {
+            return http::reply(
+                200,
+                "application/manifest+json",
+                include_bytes!("app.webmanifest"),
+            );
+        }
         "/api" | "/api/" | "/llms.txt" => {
             return http::reply(200, "text/plain; charset=utf-8", HELP.as_bytes());
         }
@@ -132,7 +139,10 @@ fn unit(cfg: &Value, name: &str) -> String {
     if name.starts_with("check.") {
         return if name.ends_with(".up") { "%" } else { "ms" }.into();
     }
-    if let Some((_, u)) = name.split_once('/') {
+    // A machine's name has no dot, a service's series may have a slash behind one.
+    if let Some((host, u)) = name.split_once('/')
+        && !host.contains('.')
+    {
         return if u.ends_with(".mem") { "B" } else { "%" }.into();
     }
     let (first, rest) = name.split_once('.').unwrap_or((name, ""));
@@ -805,10 +815,11 @@ mod tests {
                 "vida/caddy.service.mem",
                 "caddy.latency.p95",
                 "check.Website",
-                "vida.load"
+                "vida.load",
+                "crowdsec.bans.http/probing"
             ]
             .map(|n| unit(&cfg, n)),
-            ["%", "B/s", "B", "ms", "ms", ""]
+            ["%", "B/s", "B", "ms", "ms", "", ""]
         );
     }
 }

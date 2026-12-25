@@ -277,7 +277,7 @@ pub fn host(name: &str, m: &Metrics, r: &mut Round) -> Value {
                 format!("the drive {d} is failing"),
             );
         }
-        drives.push(json!({"device": d, "healthy": ok == 1.0, "worn": one("used_percent")}));
+        drives.push(json!({"device": d, "healthy": ok == 1.0, "worn": one("used_percent"), "celsius": one("celsius")}));
     }
 
     // Once may be chance.

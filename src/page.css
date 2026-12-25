@@ -28,6 +28,7 @@ header { position: sticky; inset-block-start: 0; z-index: 3; display: flex; flex
 #when button[aria-pressed="true"] { background: var(--yellow); color: var(--bg); }
 #when span { padding-inline: .6rem; }
 #state { min-inline-size: 11rem; text-align: end; }
+#bell[aria-pressed="true"] { background: var(--yellow); color: var(--bg); }
 
 main { flex: 1; display: grid; gap: .7rem; align-content: start; padding: .7rem .8rem 2rem; min-inline-size: 0; }
 main:focus { outline: none; }
