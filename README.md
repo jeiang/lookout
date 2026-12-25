@@ -104,7 +104,7 @@ with an M3 Pro.
 | | |
 |---|---|
 | Processes that stay | none |
-| One collection of three machines | 40 ms of CPU and 4.7 MB of memory, curl included |
+| One collection of three machines | 40 to 70 ms of CPU and 5 to 7 MB of memory, curl included |
 | Written to disk where it collects | about 0.5 GB a day |
 | Graph files | 252 MB, whatever happens |
 | A count over a day of logs from six machines, 219 MB | 0.13 to 0.35 s |
