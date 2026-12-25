@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>lookout</title>
+<link rel="icon" href="/icon.svg">
+<link rel="alternate" type="text/plain" href="/api" title="The same for agents and scripts">
+<link rel="stylesheet" href="/page.css">
+<script type="module" src="/page.js"></script>
+</head>
+<body>
+<header>
+<button class="skip" type="button" id="skip">Skip to the content</button>
+<a class="brand" href="#/"><img src="/icon.svg" alt="" width="20" height="20">lookout</a>
+<nav aria-label="Pages" id="nav"></nav>
+<div id="when" role="group" aria-label="Time shown"></div>
+<p id="state" role="status"></p>
+<button type="button" id="full">Full screen</button>
+</header>
+<main id="main" tabindex="-1"><noscript>This page needs JavaScript. <a href="/api/now">/api/now</a> says the same as text.</noscript></main>
+<div id="tip" hidden></div>
+</body>
+</html>

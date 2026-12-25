@@ -1,0 +1,38 @@
+lookout: the state, numbers and logs of these machines. Everything is a GET and read-only.
+Answers are text with tabs; add as=json for JSON. Times are UTC. A graph value is an average over its step.
+Use curl -sg 'http://...': without -g curl keeps [ and { for itself and asks nothing. Write a space as +, a + as %2B.
+
+/api/now
+    What is wrong now, how each machine does, its biggest units.
+/api/stats?names=PATTERN[,PATTERN]&range=24h[&sort=max][&limit=20]
+    last, min, avg, p95 and max of each series, and when the max was. sort: last, min, avg, p95, max.
+/api/series?names=PATTERN[,PATTERN]&range=3h[&points=60]
+    The values over time, one column per series.
+/api/names[?names=PATTERN]
+    Every series there is, with its unit.
+/api/logs?q=REGEX[&host=vida][&unit=caddy][&range=1h][&prio=warnings][&limit=100][&width=400]
+    Journal lines, newest first: time, host, unit, priority, message. q ignores case unless it has a capital.
+/api/logs/count?q=REGEX&by=host,unit[&range=24h][&limit=30]
+    Counts lines. by: host, unit, prio, message, a span such as 1h, or match for the first group of q.
+/api/history[?range=7d][&host=vida][&kind=problem]
+    Problems that began or ended, deploys, reboots. kind: problem, deploy, boot.
+
+range is a span back from now: 90m, 6h, 7d, 1y. Or give from= and to=, each a span ago (from=2d), a UTC time
+(from=2026-12-24T18:00) or epoch seconds. In a PATTERN, * stands for any text.
+
+Names of series:
+    HOST.cpu  .cpu.user .cpu.system .cpu.iowait .cpu.irq .cpu.steal  .load  .waits.cpu .waits.memory .waits.disk
+    HOST.mem (percent)  .used .swap .ram.apps .ram.cache .ram.kernel .ram.free
+    HOST.disk (the fullest)  .disk:/MOUNT  .read .write .reads .writes .busy
+    HOST.rx .tx  .rx:DEVICE .tx:DEVICE  .tcp .conntrack  .temp:SENSOR .gpu .vram .watts
+    HOST.log.errors .log.warnings .log.lines (per minute)
+    HOST/UNIT.service.mem  HOST/UNIT.service.cpu
+    SERVICE.GRAPH.SERIES, such as caddy.requests.5xx
+    check.NAME (ms)  check.NAME.up (percent of the time)
+Kept: a minute for 3 days, ten minutes for 92 days, two hours for 3 years; logs for 35 days.
+
+Examples:
+    What used the most memory yesterday?     /api/stats?names=*/*.mem&range=24h&sort=max&limit=10
+    When did vida's CPU peak this week?      /api/stats?names=vida.cpu&range=7d
+    Which pages answer with 5xx?             /api/logs/count?q="uri":"([^"?]*).*"status":5&unit=caddy&by=match&range=7d
+    What changed before the trouble began?   /api/history?range=2d
