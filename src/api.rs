@@ -822,4 +822,25 @@ mod tests {
             ["%", "B/s", "B", "ms", "ms", "", ""]
         );
     }
+    #[test]
+    fn help_lists_every_api_route() {
+        let source = include_str!("api.rs");
+        let block = source
+            .split("match req.path.as_str()")
+            .nth(1)
+            .unwrap_or("")
+            .split("_ =>")
+            .next()
+            .unwrap_or("");
+        let help = include_str!("help.txt");
+        let missing: Vec<_> = block
+            .split('"')
+            .filter(|part| part.starts_with("/api") && !part.contains(' ') && !part.contains('?'))
+            .filter(|route| !help.contains(*route))
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "help.txt is missing API routes: {missing:?}"
+        );
+    }
 }
